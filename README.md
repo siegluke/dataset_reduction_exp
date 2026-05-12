@@ -60,11 +60,10 @@ mkdir -p external
 git clone https://github.com/PatrickZH/DeepCore external/DeepCore
 ```
 
-The code automatically looks for DeepCore in both common project layouts:
+The code automatically looks for DeepCore in:
 
 ```text
-/home/lucacl/Documents/yProv4ML_project/yProvML/yProv4ML/external/DeepCore
-/home/lucacl/Documents/yProv4ML_project/external/DeepCore
+/external/DeepCore
 ```
 
 If DeepCore is somewhere else, set `DEEPCORE_HOME` before running selection:
