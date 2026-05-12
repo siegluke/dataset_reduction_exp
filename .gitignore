@@ -1,0 +1,19 @@
+# External repositories and local dependencies
+external/
+DeepCore/
+
+# Generated experiment outputs
+data_indices/
+results/
+checkpoints/
+prov/
+data/
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Local environment files
+.venv/
+venv/
+.env

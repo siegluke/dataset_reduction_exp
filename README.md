@@ -42,8 +42,35 @@ already logs the model/provenance information.
 
 ## Setup
 
+Run the commands from the folder that contains `dataset_reduction_experiment/`.
+
 ```bash
 pip install -r requirements.txt
+```
+
+This installs the standard Python dependencies and `faiss-cpu`, which is
+required by the `lsh` selection method.
+
+DeepCore is not installed from PyPI. The package named `deepcore` on PyPI is not
+the research codebase used here. From the Git repository root
+`yProvML/yProv4ML`, clone PatrickZH/DeepCore into `external/DeepCore`:
+
+```bash
+mkdir -p external
+git clone https://github.com/PatrickZH/DeepCore external/DeepCore
+```
+
+The code automatically looks for DeepCore in both common project layouts:
+
+```text
+/home/lucacl/Documents/yProv4ML_project/yProvML/yProv4ML/external/DeepCore
+/home/lucacl/Documents/yProv4ML_project/external/DeepCore
+```
+
+If DeepCore is somewhere else, set `DEEPCORE_HOME` before running selection:
+
+```bash
+export DEEPCORE_HOME=/path/to/DeepCore
 ```
 
 ## Run Experiments
@@ -137,12 +164,10 @@ Outputs:
 - `results/method_comparison_aggregate.csv`
 - `results/plots/*.png`
 
-## Optional Backends
+## Selection Dependencies
 
-The default code runs without optional external selection libraries.
+The selection methods intentionally fail if their external backend is missing:
 
-- Install `faiss-cpu` to use FAISS for LSH.
-- Clone `PatrickZH/DeepCore` and add it to `PYTHONPATH` to use DeepCore for
-  coreset selection.
-
-Without those libraries, local readable fallbacks are used.
+- `lsh` requires `faiss-cpu`, installed by `requirements.txt`.
+- `coreset` requires the `PatrickZH/DeepCore` repository. The script looks for
+  it automatically at `external/DeepCore`; alternatively set `DEEPCORE_HOME`.

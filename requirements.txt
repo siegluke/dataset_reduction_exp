@@ -6,8 +6,8 @@ scipy
 matplotlib
 pandas
 tqdm
+faiss-cpu
 
-# Optional external selection backends:
-# - faiss-cpu enables the modern FAISS IndexLSH backend for LSH selection.
-# - PatrickZH/DeepCore is a research repository, not the unrelated PyPI package
-#   named "deepcore"; clone it and add the repo to PYTHONPATH if you want to use it.
+# DeepCore is also required for coreset selection, but it is a research
+# repository rather than the unrelated PyPI package named "deepcore".
+# Clone PatrickZH/DeepCore under external/DeepCore or set DEEPCORE_HOME.

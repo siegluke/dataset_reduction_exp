@@ -12,7 +12,7 @@ BATCH_SIZE = 128
 
 EXPERIMENTS = [
     #{"method": "full", "reduction_ratio": 1.0, "seeds": [0]},
-    {"method": "random", "reduction_ratio": 0.75, "seeds": [0]},
-    {"method": "lsh", "reduction_ratio": 0.75, "seeds": [0]},
+    #{"method": "random", "reduction_ratio": 0.75, "seeds": [0]},
+    #{"method": "lsh", "reduction_ratio": 0.75, "seeds": [0]},
     {"method": "coreset", "reduction_ratio": 0.75, "seeds": [0]},
 ]

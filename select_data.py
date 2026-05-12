@@ -16,17 +16,6 @@ def parse_args():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--output_dir", type=Path, default=DEFAULT_INDEX_DIR)
     parser.add_argument("--batch_size", type=int, default=512)
-    parser.add_argument(
-        "--lsh_backend",
-        choices=["faiss", "random_projection"],
-        default="faiss",
-        help="LSH backend for --method lsh. FAISS IndexLSH is used by default.",
-    )
-    parser.add_argument(
-        "--require_external_selection",
-        action="store_true",
-        help="Fail if FAISS or DeepCore are not available instead of using local fallbacks.",
-    )
     return parser.parse_args()
 
 
@@ -48,8 +37,6 @@ def main():
             labels,
             total_size,
             args.seed,
-            require_external=args.require_external_selection,
-            lsh_backend=args.lsh_backend,
         )
     else:
         selected = coreset_selection(
@@ -57,7 +44,6 @@ def main():
             labels,
             total_size,
             args.seed,
-            require_external=args.require_external_selection,
         )
 
     out_path = indices_path(args.method, args.reduction_ratio, args.seed, args.output_dir)
