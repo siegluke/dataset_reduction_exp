@@ -1,0 +1,2 @@
+method,reduction_ratio,seed,accuracy,mean_confidence,ece
+full,1.0,0,0.7367,0.732903242111206,0.013150315158069137

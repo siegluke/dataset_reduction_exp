@@ -1,0 +1,64 @@
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import pandas as pd
+
+
+EXPERIMENT_DIR = Path(__file__).resolve().parent
+RESULTS_DIR = EXPERIMENT_DIR / "results"
+PLOTS_DIR = RESULTS_DIR / "plots"
+
+
+def load_evaluations():
+    frames = []
+    for path in sorted(RESULTS_DIR.glob("evaluation_*.csv")):
+        frames.append(pd.read_csv(path))
+    if not frames:
+        return pd.DataFrame()
+    return pd.concat(frames, ignore_index=True)
+
+
+def plot_metric(df, metric, ylabel, filename):
+    if df.empty or metric not in df:
+        return
+    plt.figure(figsize=(7, 4.5))
+    for method, group in df.groupby("method"):
+        summary = (
+            group.groupby("reduction_ratio")[metric]
+            .agg(["mean", "std"])
+            .reset_index()
+            .sort_values("reduction_ratio")
+        )
+        plt.errorbar(
+            summary["reduction_ratio"],
+            summary["mean"],
+            yerr=summary["std"].fillna(0),
+            marker="o",
+            capsize=3,
+            label=method,
+        )
+    plt.xlabel("Reduction ratio")
+    plt.ylabel(ylabel)
+    plt.grid(alpha=0.3)
+    plt.legend()
+    plt.tight_layout()
+    plt.savefig(PLOTS_DIR / filename, dpi=200)
+    plt.close()
+
+
+def main():
+    PLOTS_DIR.mkdir(parents=True, exist_ok=True)
+    evaluation = load_evaluations()
+    if evaluation.empty:
+        print(f"No evaluation_*.csv files found in {RESULTS_DIR}")
+        return
+
+    evaluation.to_csv(RESULTS_DIR / "summary_evaluation.csv", index=False)
+    plot_metric(evaluation, "accuracy", "Test accuracy", "accuracy_vs_reduction_ratio.png")
+    plot_metric(evaluation, "ece", "Expected Calibration Error", "ece_vs_reduction_ratio.png")
+    plot_metric(evaluation, "mean_confidence", "Mean confidence", "confidence_vs_reduction_ratio.png")
+    print(f"Saved plots to {PLOTS_DIR}")
+
+
+if __name__ == "__main__":
+    main()

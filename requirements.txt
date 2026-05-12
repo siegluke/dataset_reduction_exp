@@ -1,0 +1,13 @@
+torch
+torchvision
+numpy
+scikit-learn
+scipy
+matplotlib
+pandas
+tqdm
+
+# Optional external selection backends:
+# - faiss-cpu enables the modern FAISS IndexLSH backend for LSH selection.
+# - PatrickZH/DeepCore is a research repository, not the unrelated PyPI package
+#   named "deepcore"; clone it and add the repo to PYTHONPATH if you want to use it.

@@ -1,0 +1,18 @@
+"""Edit this file to choose which experiments run.
+
+Each experiment is a dictionary with:
+- method: full, random, lsh, or coreset
+- reduction_ratio: 1.0 uses the full training set; lower values use selection
+- seeds: one or more random seeds for repeated runs
+"""
+
+
+EPOCHS = 10
+BATCH_SIZE = 128
+
+EXPERIMENTS = [
+    #{"method": "full", "reduction_ratio": 1.0, "seeds": [0]},
+    {"method": "random", "reduction_ratio": 0.75, "seeds": [0]},
+    {"method": "lsh", "reduction_ratio": 0.75, "seeds": [0]},
+    {"method": "coreset", "reduction_ratio": 0.75, "seeds": [0]},
+]
