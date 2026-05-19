@@ -27,7 +27,7 @@ from src.utils import (
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Train a small 3-layer CNN on a CIFAR-10 dataset version.")
-    parser.add_argument("--method", choices=["full", "random", "lsh", "coreset"], required=True)
+    parser.add_argument("--method", choices=["full", "random", "lsh", "coreset", "distillation"], required=True)
     parser.add_argument("--reduction_ratio", type=float, default=1.0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--epochs", type=int, default=20)
@@ -67,7 +67,7 @@ def main():
     results_dir = ensure_dir(output_dir / "results")
 
     train_dataset = get_train_dataset(args.method, args.reduction_ratio, args.seed, args.index_dir)
-    _, test_dataset = get_eval_datasets()
+    _, test_dataset = get_eval_datasets(args.method)
     train_loader = make_loader(train_dataset, args.batch_size, shuffle=True, seed=args.seed)
     test_loader = make_loader(test_dataset, args.batch_size, shuffle=False, seed=args.seed)
 

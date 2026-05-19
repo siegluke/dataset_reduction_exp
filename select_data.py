@@ -5,13 +5,13 @@ import numpy as np
 import pandas as pd
 
 from src.datasets import get_cifar10, plain_tensor_transform
-from src.selection import coreset_selection, flatten_dataset, lsh_selection, random_selection
+from src.selection import coreset_selection, flatten_dataset, lsh_selection, random_selection, dist_selection
 from src.utils import DEFAULT_INDEX_DIR, end_yprov_run, ensure_dir, indices_path, set_seed, start_yprov_run
 
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Create CIFAR-10 reduced-dataset indices.")
-    parser.add_argument("--method", choices=["random", "lsh", "coreset"], required=True)
+    parser.add_argument("--method", choices=["random", "lsh", "coreset", "distillation"], required=True)
     parser.add_argument("--reduction_ratio", type=float, required=True)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--output_dir", type=Path, default=DEFAULT_INDEX_DIR)
@@ -35,6 +35,13 @@ def main():
         selected = lsh_selection(
             embeddings,
             labels,
+            total_size,
+            args.seed,
+        )
+    elif args.method == "distillation": 
+        selected = dist_selection(
+            embeddings, 
+            labels, 
             total_size,
             args.seed,
         )

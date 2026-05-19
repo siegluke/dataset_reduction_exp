@@ -1,6 +1,6 @@
 import numpy as np
 import torch
-from torch.utils.data import DataLoader, Subset
+from torch.utils.data import DataLoader, Subset, TensorDataset
 from torchvision import transforms
 from torchvision.datasets import CIFAR10
 
@@ -64,13 +64,25 @@ def get_selected_indices(method, reduction_ratio, seed, index_dir=DEFAULT_INDEX_
 
 
 def get_train_dataset(method, reduction_ratio, seed, index_dir=DEFAULT_INDEX_DIR):
-    dataset = get_cifar10(train=True, transform=train_transform())
-    selected = get_selected_indices(method, reduction_ratio, seed, index_dir)
-    return dataset if selected is None else Subset(dataset, selected.tolist())
+    if method == "distillation": 
+        X = torch.load(f"dataset_reduction_exp/data_indices/MNIST_distilled_x.pt")
+        y = torch.load(f"dataset_reduction_exp/data_indices/MNIST_distilled_y.pt")
+        return TensorDataset(X, y)
+    else: 
+        dataset = get_cifar10(train=True, transform=train_transform())
+        selected = get_selected_indices(method, reduction_ratio, seed, index_dir)
+        return dataset if selected is None else Subset(dataset, selected.tolist())
 
 
-def get_eval_datasets():
-    return (
-        get_cifar10(train=True, transform=eval_transform()),
-        get_cifar10(train=False, transform=eval_transform()),
-    )
+def get_eval_datasets(method=None):
+    if method == "distillation": 
+        X = torch.load(f"dataset_reduction_exp/data_indices/MNIST_distilled_x.pt")
+        y = torch.load(f"dataset_reduction_exp/data_indices/MNIST_distilled_y.pt")
+        d = TensorDataset(X, y)
+        d = Subset(d, range(200))
+        return (d, d)
+    else: 
+        return (
+            get_cifar10(train=True, transform=eval_transform()),
+            get_cifar10(train=False, transform=eval_transform()),
+        )
