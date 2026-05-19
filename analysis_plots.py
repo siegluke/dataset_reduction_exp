@@ -22,7 +22,9 @@ def plot_metric(df, metric, ylabel, filename):
     if df.empty or metric not in df:
         return
     plt.figure(figsize=(7, 4.5))
-    for method, group in df.groupby("method"):
+    group_cols = ["dataset", "method"] if "dataset" in df.columns else ["method"]
+    for group_key, group in df.groupby(group_cols):
+        label = " / ".join(str(part) for part in (group_key if isinstance(group_key, tuple) else (group_key,)))
         summary = (
             group.groupby("reduction_ratio")[metric]
             .agg(["mean", "std"])
@@ -35,7 +37,7 @@ def plot_metric(df, metric, ylabel, filename):
             yerr=summary["std"].fillna(0),
             marker="o",
             capsize=3,
-            label=method,
+            label=label,
         )
     plt.xlabel("Reduction ratio")
     plt.ylabel(ylabel)
@@ -56,6 +58,14 @@ def main():
     evaluation.to_csv(RESULTS_DIR / "summary_evaluation.csv", index=False)
     plot_metric(evaluation, "accuracy", "Test accuracy", "accuracy_vs_reduction_ratio.png")
     plot_metric(evaluation, "ece", "Expected Calibration Error", "ece_vs_reduction_ratio.png")
+    plot_metric(
+        evaluation,
+        "mean_corruption_error",
+        "Mean Corruption Error",
+        "mean_corruption_error_vs_reduction_ratio.png",
+    )
+    plot_metric(evaluation, "mean_ood_auroc", "Mean OoD AUROC", "mean_ood_auroc_vs_reduction_ratio.png")
+    plot_metric(evaluation, "mean_ood_fpr95", "Mean OoD FPR@95", "mean_ood_fpr95_vs_reduction_ratio.png")
     plot_metric(evaluation, "mean_confidence", "Mean confidence", "confidence_vs_reduction_ratio.png")
     print(f"Saved plots to {PLOTS_DIR}")
 

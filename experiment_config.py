@@ -9,10 +9,39 @@ Each experiment is a dictionary with:
 
 EPOCHS = 10
 BATCH_SIZE = 128
+DATASET = "mnist" #cifar-10
+MODEL = "cnn"
+OOD_HOLDOUT_CLASS = 9
 
 EXPERIMENTS = [
-    #{"method": "full", "reduction_ratio": 1.0, "seeds": [0]},
-    #{"method": "random", "reduction_ratio": 0.75, "seeds": [0]},
-    #{"method": "lsh", "reduction_ratio": 0.75, "seeds": [0]},
+    {"method": "full", "reduction_ratio": 1.0, "seeds": [0]},
+    {"method": "random", "reduction_ratio": 0.75, "seeds": [0]},
+    {"method": "lsh", "reduction_ratio": 0.75, "seeds": [0]},
     {"method": "coreset", "reduction_ratio": 0.75, "seeds": [0]},
+    {"method": "random", "reduction_ratio": 0.5, "seeds": [0]},
+    {"method": "lsh", "reduction_ratio": 0.5, "seeds": [0]},
+    {"method": "coreset", "reduction_ratio": 0.5, "seeds": [0]},
+    {"method": "random", "reduction_ratio": 0.25, "seeds": [0]},
+    {"method": "lsh", "reduction_ratio": 0.25, "seeds": [0]},
+    {"method": "coreset", "reduction_ratio": 0.25, "seeds": [0]},
+    {"method": "full", "reduction_ratio": 1.0, "seeds": [42]},
+    {"method": "random", "reduction_ratio": 0.75, "seeds": [42]},
+    {"method": "lsh", "reduction_ratio": 0.75, "seeds": [42]},
+    {"method": "coreset", "reduction_ratio": 0.75, "seeds": [42]},
+    {"method": "random", "reduction_ratio": 0.5, "seeds": [42]},
+    {"method": "lsh", "reduction_ratio": 0.5, "seeds": [42]},
+    {"method": "coreset", "reduction_ratio": 0.5, "seeds": [42]},
+    {"method": "random", "reduction_ratio": 0.25, "seeds": [42]},
+    {"method": "lsh", "reduction_ratio": 0.25, "seeds": [42]},
+    {"method": "coreset", "reduction_ratio": 0.25, "seeds": [42]},
+    {"method": "full", "reduction_ratio": 1.0, "seeds": [11]},
+    {"method": "random", "reduction_ratio": 0.75, "seeds": [11]},
+    {"method": "lsh", "reduction_ratio": 0.75, "seeds": [11]},
+    {"method": "coreset", "reduction_ratio": 0.75, "seeds": [11]},
+    {"method": "random", "reduction_ratio": 0.5, "seeds": [11]},
+    {"method": "lsh", "reduction_ratio": 0.5, "seeds": [11]},
+    {"method": "coreset", "reduction_ratio": 0.5, "seeds": [11]},
+    {"method": "random", "reduction_ratio": 0.25, "seeds": [11]},
+    {"method": "lsh", "reduction_ratio": 0.25, "seeds": [11]},
+    {"method": "coreset", "reduction_ratio": 0.25, "seeds": [11]},
 ]

@@ -1,5 +1,6 @@
 import numpy as np
 import torch
+from sklearn.metrics import average_precision_score, roc_auc_score
 from tqdm import tqdm
 
 
@@ -63,3 +64,29 @@ def expected_calibration_error(logits, labels, n_bins=15):
             }
         )
     return float(ece), rows
+
+
+def fpr_at_tpr(id_scores, ood_scores, target_tpr=0.95):
+    id_scores = np.asarray(id_scores)
+    ood_scores = np.asarray(ood_scores)
+    threshold = float(np.quantile(id_scores, 1.0 - target_tpr))
+    return float((ood_scores >= threshold).mean())
+
+
+def ood_detection_metrics(id_scores, ood_scores):
+    id_scores = np.asarray(id_scores)
+    ood_scores = np.asarray(ood_scores)
+    y_true = np.concatenate(
+        [
+            np.ones_like(id_scores, dtype=np.int64),
+            np.zeros_like(ood_scores, dtype=np.int64),
+        ]
+    )
+    scores = np.concatenate([id_scores, ood_scores])
+    return {
+        "ood_auroc": float(roc_auc_score(y_true, scores)),
+        "ood_aupr": float(average_precision_score(y_true, scores)),
+        "ood_fpr95": fpr_at_tpr(id_scores, ood_scores, target_tpr=0.95),
+        "mean_id_confidence": float(id_scores.mean()),
+        "mean_ood_confidence": float(ood_scores.mean()),
+    }

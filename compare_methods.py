@@ -7,7 +7,7 @@ import pandas as pd
 
 EXPERIMENT_DIR = Path(__file__).resolve().parent
 RESULTS_DIR = EXPERIMENT_DIR / "results"
-KEYS = ["method", "reduction_ratio", "seed"]
+KEYS = ["dataset", "method", "reduction_ratio", "seed"]
 
 
 def parse_args():
@@ -29,7 +29,8 @@ def load_evaluations(results_dir):
 
 def add_baseline_deltas(df):
     rows = []
-    for seed, group in df.groupby("seed", dropna=False):
+    group_cols = ["dataset", "seed"] if "dataset" in df.columns else ["seed"]
+    for _, group in df.groupby(group_cols, dropna=False):
         baseline_rows = group[(group["method"] == "full") & (group["reduction_ratio"] == 1.0)]
         if baseline_rows.empty:
             rows.append(group)
@@ -37,7 +38,14 @@ def add_baseline_deltas(df):
 
         baseline = baseline_rows.iloc[0]
         group = group.copy()
-        for metric in ["accuracy", "mean_confidence", "ece"]:
+        for metric in [
+            "accuracy",
+            "mean_confidence",
+            "ece",
+            "mean_corruption_error",
+            "mean_ood_auroc",
+            "mean_ood_fpr95",
+        ]:
             if metric in group.columns:
                 group[f"delta_{metric}_vs_full"] = group[metric] - baseline[metric]
         if "accuracy" in group.columns and baseline["accuracy"] != 0:
@@ -53,6 +61,12 @@ def add_rank(df):
         rank_parts.append(df["accuracy"].rank(ascending=False, method="min"))
     if "ece" in df:
         rank_parts.append(df["ece"].rank(ascending=True, method="min"))
+    if "mean_corruption_error" in df:
+        rank_parts.append(df["mean_corruption_error"].rank(ascending=True, method="min"))
+    if "mean_ood_auroc" in df:
+        rank_parts.append(df["mean_ood_auroc"].rank(ascending=False, method="min"))
+    if "mean_ood_fpr95" in df:
+        rank_parts.append(df["mean_ood_fpr95"].rank(ascending=True, method="min"))
     if rank_parts:
         df["overall_rank_score_lower_is_better"] = pd.concat(rank_parts, axis=1).mean(axis=1)
         df["overall_rank"] = df["overall_rank_score_lower_is_better"].rank(ascending=True, method="min")
@@ -63,7 +77,8 @@ def aggregate(df):
     numeric_cols = [col for col in df.select_dtypes(include=[np.number]).columns if col != "seed"]
     if not numeric_cols:
         return pd.DataFrame()
-    agg = df.groupby(["method", "reduction_ratio"], as_index=False)[numeric_cols].agg(["mean", "std"])
+    group_cols = ["dataset", "method", "reduction_ratio"] if "dataset" in df.columns else ["method", "reduction_ratio"]
+    agg = df.groupby(group_cols, as_index=False)[numeric_cols].agg(["mean", "std"])
     agg.columns = ["_".join([part for part in col if part]).rstrip("_") for col in agg.columns.to_flat_index()]
     sort_col = "overall_rank_score_lower_is_better_mean"
     if sort_col in agg.columns:
@@ -76,7 +91,8 @@ def main():
     comparison = load_evaluations(args.results_dir)
     comparison = add_baseline_deltas(comparison)
     comparison = add_rank(comparison)
-    comparison = comparison.sort_values(["seed", "method", "reduction_ratio"]).reset_index(drop=True)
+    sort_cols = [col for col in ["dataset", "seed", "method", "reduction_ratio"] if col in comparison.columns]
+    comparison = comparison.sort_values(sort_cols).reset_index(drop=True)
 
     output_path = args.results_dir / args.output_name
     aggregate_path = args.results_dir / args.aggregate_name
@@ -86,7 +102,7 @@ def main():
     print(f"Saved detailed comparison to {output_path}")
     print(f"Saved aggregate comparison to {aggregate_path}")
     if not comparison.empty:
-        preview_cols = [col for col in ["method", "reduction_ratio", "seed", "accuracy", "ece", "overall_rank"] if col in comparison]
+        preview_cols = [col for col in ["dataset", "method", "reduction_ratio", "seed", "accuracy", "ece", "overall_rank"] if col in comparison]
         print(comparison[preview_cols].sort_values("overall_rank").to_string(index=False))
 
 

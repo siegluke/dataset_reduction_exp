@@ -53,12 +53,20 @@ def ensure_dir(path):
     return path
 
 
-def run_id(method, reduction_ratio, seed):
-    return f"{method}_ratio{float(reduction_ratio):.2f}_seed{seed}"
+def run_id(method, reduction_ratio, seed, heldout_class=None, model_name=None, dataset_name=None):
+    parts = []
+    if dataset_name is not None:
+        parts.append(str(dataset_name).lower())
+    parts.extend([f"{method}_ratio{float(reduction_ratio):.2f}", f"seed{seed}"])
+    if heldout_class is not None:
+        parts.append(f"holdout{int(heldout_class)}")
+    if model_name is not None:
+        parts.append(str(model_name))
+    return "_".join(parts)
 
 
-def indices_path(method, reduction_ratio, seed, index_dir=DEFAULT_INDEX_DIR):
-    return Path(index_dir) / f"indices_{run_id(method, reduction_ratio, seed)}.npy"
+def indices_path(method, reduction_ratio, seed, index_dir=DEFAULT_INDEX_DIR, heldout_class=None, dataset_name=None):
+    return Path(index_dir) / f"indices_{run_id(method, reduction_ratio, seed, heldout_class=heldout_class, dataset_name=dataset_name)}.npy"
 
 
 def save_json(path, data):

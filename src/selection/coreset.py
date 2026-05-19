@@ -13,10 +13,13 @@ def _ensure_deepcore_on_path():
         candidates.append(Path(os.environ["DEEPCORE_HOME"]))
 
     experiment_file = Path(__file__).resolve()
+    experiment_dir = experiment_file.parents[2]
     git_root = experiment_file.parents[4]
     workspace_root = experiment_file.parents[6]
-    candidates.append(git_root / "external" / "DeepCore")
-    candidates.append(workspace_root / "external" / "DeepCore")
+    for root in (experiment_dir, git_root, workspace_root):
+        candidates.append(root / "external" / "DeepCore")
+        candidates.append(root / "external" / "deepCore")
+        candidates.append(root / "external" / "deepcore")
 
     for path in candidates:
         if (path / "deepcore").exists() and str(path) not in sys.path:
