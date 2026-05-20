@@ -128,6 +128,7 @@ def main():
             "ece": ece,
         },
     )
+    torch.save(model, f"weights/{args.method}_{args.reduction_ratio}.pt")
     end_yprov_run(yprov4ml)
     print(f"Training complete; test accuracy={test_acc:.4f}; updated evaluation_{args.method}.csv")
 

@@ -8,6 +8,7 @@ results/
 checkpoints/
 prov/
 data/
+weights/
 
 # Python caches
 __pycache__/
