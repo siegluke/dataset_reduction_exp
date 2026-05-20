@@ -34,7 +34,7 @@ def parse_args():
     parser.add_argument("--batch_size", type=int, default=128)
     parser.add_argument("--output_dir", type=Path, default=Path(__file__).resolve().parent)
     parser.add_argument("--index_dir", type=Path, default=DEFAULT_INDEX_DIR)
-    parser.add_argument("--lr", type=float, default=0.1)
+    parser.add_argument("--lr", type=float, default=0.001)
     return parser.parse_args()
 
 
@@ -71,7 +71,7 @@ def main():
     train_loader = make_loader(train_dataset, args.batch_size, shuffle=True, seed=args.seed)
     test_loader = make_loader(test_dataset, args.batch_size, shuffle=False, seed=args.seed)
 
-    model = build_model().to(device)
+    model = build_model(in_channels=1).to(device)
     optimizer = torch.optim.SGD(model.parameters(), lr=args.lr, momentum=0.9, weight_decay=5e-4)
     scheduler = torch.optim.lr_scheduler.CosineAnnealingLR(optimizer, T_max=args.epochs)
     criterion = nn.CrossEntropyLoss()
@@ -82,6 +82,7 @@ def main():
         yprov4ml.log_model("cifar_3_layer_cnn", model, context="Training")
 
     rows = []
+    losses = []
     for epoch in range(args.epochs):
         model.train()
         total_loss, correct, total = 0.0, 0, 0
@@ -95,6 +96,7 @@ def main():
             total_loss += float(loss.item()) * x.size(0)
             correct += int((logits.argmax(1) == y).sum().item())
             total += x.size(0)
+        losses.append(total_loss)
         scheduler.step()
 
         test_acc, _, _ = evaluate(model, test_loader, device)
@@ -110,6 +112,10 @@ def main():
             yprov4ml.log_metric("train_loss", row["train_loss"], context="Training", step=epoch + 1)
             yprov4ml.log_metric("train_accuracy", row["train_accuracy"], context="Training", step=epoch + 1)
             yprov4ml.log_metric("test_accuracy", row["test_accuracy"], context="Validation", step=epoch + 1)
+
+    import matplotlib.pyplot as plt
+    plt.plot(losses)
+    plt.savefig("losses.png")
 
     rid = run_id(args.method, args.reduction_ratio, args.seed)
     logits, labels, _ = collect_logits_and_features(model, test_loader, device, feature_layers=[])
@@ -128,7 +134,7 @@ def main():
             "ece": ece,
         },
     )
-    torch.save(model, f"weights/{args.method}_{args.reduction_ratio}.pt")
+    torch.save(model, f"dataset_reduction_exp/weights/{args.method}_ratio{args.reduction_ratio}.pt")
     end_yprov_run(yprov4ml)
     print(f"Training complete; test accuracy={test_acc:.4f}; updated evaluation_{args.method}.csv")
 

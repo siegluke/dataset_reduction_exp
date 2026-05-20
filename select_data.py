@@ -4,7 +4,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src.datasets import get_cifar10, plain_tensor_transform
+from src.datasets import get_cifar10, plain_tensor_transform, get_mnist
 from src.selection import coreset_selection, flatten_dataset, lsh_selection, random_selection
 from src.utils import DEFAULT_INDEX_DIR, end_yprov_run, ensure_dir, indices_path, set_seed, start_yprov_run
 

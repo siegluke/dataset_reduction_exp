@@ -74,7 +74,7 @@ def evaluate_noise_robustness(models_dict, boundary_loader, noise_levels, device
                     noise = torch.randn_like(images) * epsilon
                     noisy_images = images + noise
                     # Clamp images to maintain valid pixel range (assuming normalized to [0,1] or similar)
-                    noisy_images = torch.clamp(noisy_images, 0.0, 1.0)
+                    noisy_images = torch.clamp(noisy_images, -1.0, 1.0)
                     
                     outputs = model(noisy_images)
                     _, predicted = torch.max(outputs.data, 1)
@@ -87,7 +87,7 @@ def evaluate_noise_robustness(models_dict, boundary_loader, noise_levels, device
             
     return results
 
-def plot_robustness_curves(noise_levels, results_dict):
+def plot_robustness_curves(noise_levels, results_dict, ratio):
     """
     Plots the accuracy decay curves for all evaluated models.
     """
@@ -105,15 +105,16 @@ def plot_robustness_curves(noise_levels, results_dict):
     plt.ylabel("Accuracy on Boundary Subset", fontsize=12)
     plt.grid(True, linestyle='--', alpha=0.6)
     plt.legend(fontsize=11, loc='lower left')
+    plt.ylim((0,1.0))
     plt.tight_layout()
     
     # Save the plot for your notes
-    plt.savefig("decision_boundary_liquefaction_test.png", dpi=300)
+    plt.savefig(f"decision_boundary_ratio{ratio}.png", dpi=300)
     plt.show()
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Train a small 3-layer CNN on a CIFAR-10 dataset version.")
-    parser.add_argument("--method", choices=["full", "random", "lsh", "coreset"], required=True)
+    # parser.add_argument("--method", choices=["full", "random", "lsh", "coreset"], required=True)
     parser.add_argument("--reduction_ratio", type=float, default=1.0)
     parser.add_argument("--seed", type=int, default=0)
     return parser.parse_args()
@@ -127,41 +128,39 @@ if __name__ == "__main__":
     # 1. Setup device
     device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
     
-    model_full = build_model().to(device)
-    model_random = build_model().to(device)
+    # model_full = build_model(in_channels=1).to(device)
+    # model_random = build_model(in_channels=1).to(device)
 
     # Load your trained weights here:
-    model_full = torch.load(f"weights/{args.method}_{1.0}.pt", weights_only=False)
-    model_random = torch.load(f"weights/{args.method}_{args.reduction_ratio}.pt", weights_only=False)
+    # model_full = torch.load(f"dataset_reduction_exp/weights/{args.method}_ratio{1.0}.pt", weights_only=False)
+    model_random = torch.load(f"dataset_reduction_exp/weights/mnist/random_ratio{args.reduction_ratio}.pt", weights_only=False).to(device)
+    model_coreset = torch.load(f"dataset_reduction_exp/weights/mnist/coreset_ratio{args.reduction_ratio}.pt", weights_only=False).to(device)
+    model_lsh = torch.load(f"dataset_reduction_exp/weights/mnist/lsh_ratio{args.reduction_ratio}.pt", weights_only=False).to(device)
+    # model_hybrid = torch.load(f"dataset_reduction_exp/weights/hybrid_ratio{args.reduction_ratio}.pt", weights_only=False)
     
     models_to_test = {
-        "mnist/full": model_full,
+        # "mnist/full": model_full,
         "mnist/random": model_random,
-        # "mnist/coreset": model_coreset,
-        # "mnist/lsh": model_lsh,
+        "mnist/coreset": model_coreset,
+        "mnist/lsh": model_lsh,
         # "mnist/hybrid_2": model_hybrid
     }
     
     # 3. PLACEHOLDER: Define your test dataloader
     # Ensure this matches your evaluation dataset (e.g., MNIST test set)
     mock_dataset, _ = get_eval_datasets()
+    # import random
+    # mock_dataset = Subset(mock_dataset, random.sample(range(2000), 200))
     test_loader = DataLoader(mock_dataset, batch_size=64, shuffle=False)
     
     # 4. Define progressive noise parameters
     # Micro-increments allow you to capture sharp vertical drops vs. smooth decays
-    noise_steps = [0.0, 0.001, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.7, 1.0, 1.5, 2.0, 3.0]
+    noise_steps = [0.0, 0.001, 0.005, 0.01, 0.02, 0.05, 0.1, 0.2, 0.3, 0.4, 0.5, 0.7, 1.0, 1.5, 2.0]
     
-    # 5. Run the evaluation pipeline
-    try:
-        # We use the Full model as the anchor/reference to isolate boundary samples
-        boundary_loader = find_boundary_samples(model_full, test_loader, device, num_samples=200, tolerance=0.15)
-        
-        # Quantify performance degradation
-        decay_results = evaluate_noise_robustness(models_to_test, boundary_loader, noise_steps, device)
-        
-        # Plot and save results
-        plot_robustness_curves(noise_steps, decay_results)
-        
-    except Exception as e:
-        print(f"Execution failed: {e}")
-        print("Please replace mock models and mock dataloaders with your real variables.")
+    # We use the Full model as the anchor/reference to isolate boundary samples
+    boundary_loader = find_boundary_samples(model_random, test_loader, device, num_samples=200, tolerance=0.15)
+    # Quantify performance degradation
+    decay_results = evaluate_noise_robustness(models_to_test, boundary_loader, noise_steps, device)
+    # Plot and save results
+    plot_robustness_curves(noise_steps, decay_results, ratio=args.reduction_ratio)
+    

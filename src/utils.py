@@ -9,9 +9,9 @@ import torch
 
 
 EXPERIMENT_DIR = Path(__file__).resolve().parents[1]
-REPO_ROOT = EXPERIMENT_DIR.parents[1]
+REPO_ROOT = EXPERIMENT_DIR#EXPERIMENT_DIR.parents[1]
 DATA_DIR = REPO_ROOT / "data"
-DEFAULT_INDEX_DIR = EXPERIMENT_DIR / "data_indices"
+DEFAULT_INDEX_DIR = EXPERIMENT_DIR / "data_indices" / "mnist_indices"
 DEFAULT_RESULTS_DIR = EXPERIMENT_DIR / "results"
 CLASS_NAMES = [
     "airplane",

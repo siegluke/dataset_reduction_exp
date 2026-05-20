@@ -8,21 +8,8 @@ from .common import class_balanced_counts
 
 
 def _ensure_deepcore_on_path():
-    candidates = []
-    if os.environ.get("DEEPCORE_HOME"):
-        candidates.append(Path(os.environ["DEEPCORE_HOME"]))
-
-    experiment_file = Path(__file__).resolve()
-    git_root = experiment_file.parents[4]
-    workspace_root = experiment_file.parents[6]
-    candidates.append(git_root / "external" / "DeepCore")
-    candidates.append(workspace_root / "external" / "DeepCore")
-
-    for path in candidates:
-        if (path / "deepcore").exists() and str(path) not in sys.path:
-            sys.path.insert(0, str(path))
-            return path
-    return None
+    os.environ["DEEPCORE_HOME"] = "DeepCore"
+    return "DeepCore"
 
 
 def coreset_selection(embeddings, labels, total_size, seed):
@@ -30,6 +17,8 @@ def coreset_selection(embeddings, labels, total_size, seed):
     deepcore_path = _ensure_deepcore_on_path()
     try:
         import torch
+        import sys
+        sys.path.append("DeepCore")
         from deepcore.methods.kcentergreedy import k_center_greedy
         from deepcore.methods.methods_utils import euclidean_dist
     except Exception as exc:
