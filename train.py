@@ -37,8 +37,21 @@ from src.utils import (
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Train a classifier on a reduced dataset version.")
-    parser.add_argument("--dataset", choices=["cifar10", "mnist"], default="mnist")
-    parser.add_argument("--method", choices=["full", "random", "lsh", "coreset"], required=True)
+    parser.add_argument("--dataset", default="mnist")
+    parser.add_argument(
+        "--method",
+        choices=[
+            "full",
+            "random",
+            "lsh",
+            "coreset",
+            "coreset_kmean",
+            "distillation",
+            "hybrid_coreset_lsh",
+            "hybrid_2",
+        ],
+        required=True,
+    )
     parser.add_argument("--reduction_ratio", type=float, default=1.0)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--epochs", type=int, default=20)

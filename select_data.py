@@ -6,14 +6,43 @@ import pandas as pd
 from torch.utils.data import Subset
 
 from src.datasets import dataset_info, get_dataset, normalize_dataset_name, plain_tensor_transform
-from src.selection import coreset_selection, flatten_dataset, lsh_selection, random_selection
-from src.utils import DEFAULT_INDEX_DIR, end_yprov_run, ensure_dir, indices_path, set_seed, start_yprov_run
+from src.selection import (
+    coreset_kmean_selection,
+    coreset_selection,
+    dist_selection,
+    flatten_dataset,
+    hybrid_2_selection,
+    hybrid_coreset_lsh_selection,
+    lsh_selection,
+    random_selection,
+)
+from src.utils import (
+    DEFAULT_INDEX_DIR,
+    distilled_data_paths,
+    end_yprov_run,
+    ensure_dir,
+    indices_path,
+    set_seed,
+    start_yprov_run,
+)
 
 
 def parse_args():
     parser = argparse.ArgumentParser(description="Create reduced-dataset indices.")
-    parser.add_argument("--dataset", choices=["cifar10", "mnist"], default="mnist")
-    parser.add_argument("--method", choices=["random", "lsh", "coreset"], required=True)
+    parser.add_argument("--dataset", default="mnist")
+    parser.add_argument(
+        "--method",
+        choices=[
+            "random",
+            "lsh",
+            "coreset",
+            "coreset_kmean",
+            "distillation",
+            "hybrid_coreset_lsh",
+            "hybrid_2",
+        ],
+        required=True,
+    )
     parser.add_argument("--reduction_ratio", type=float, required=True)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--output_dir", type=Path, default=DEFAULT_INDEX_DIR)
@@ -43,6 +72,43 @@ def main():
         selected = random_selection(labels, total_size, args.seed)
     elif args.method == "lsh":
         selected = lsh_selection(
+            embeddings,
+            labels,
+            total_size,
+            args.seed,
+        )
+    elif args.method == "distillation":
+        selected = dist_selection(
+            embeddings,
+            labels,
+            total_size,
+            args.seed,
+            distilled_data_paths(
+                args.reduction_ratio,
+                args.seed,
+                args.output_dir,
+                heldout_class=args.ood_holdout_class,
+                dataset_name=dataset_name,
+            ),
+            dataset_name=dataset_name,
+            heldout_class=args.ood_holdout_class,
+        )
+    elif args.method == "coreset_kmean":
+        selected = coreset_kmean_selection(
+            embeddings,
+            labels,
+            total_size,
+            args.seed,
+        )
+    elif args.method == "hybrid_coreset_lsh":
+        selected = hybrid_coreset_lsh_selection(
+            embeddings,
+            labels,
+            total_size,
+            args.seed,
+        )
+    elif args.method == "hybrid_2":
+        selected = hybrid_2_selection(
             embeddings,
             labels,
             total_size,

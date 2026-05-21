@@ -10,6 +10,20 @@ RESULTS_DIR = EXPERIMENT_DIR / "results"
 KEYS = ["dataset", "method", "reduction_ratio", "seed"]
 
 
+def infer_dataset_from_filename(path):
+    stem = path.stem
+    prefix = "evaluation_"
+    if not stem.startswith(prefix):
+        return "unknown"
+
+    remainder = stem[len(prefix):]
+    known_datasets = ("cifar10", "mnist")
+    for dataset in known_datasets:
+        if remainder == dataset or remainder.startswith(f"{dataset}_"):
+            return dataset
+    return "unknown"
+
+
 def parse_args():
     parser = argparse.ArgumentParser(description="Compare methods from evaluation CSV files.")
     parser.add_argument("--results_dir", type=Path, default=RESULTS_DIR)
@@ -21,7 +35,12 @@ def parse_args():
 def load_evaluations(results_dir):
     frames = []
     for path in sorted(results_dir.glob("evaluation_*.csv")):
-        frames.append(pd.read_csv(path))
+        frame = pd.read_csv(path)
+        if "dataset" not in frame.columns:
+            frame.insert(0, "dataset", infer_dataset_from_filename(path))
+        else:
+            frame["dataset"] = frame["dataset"].fillna(infer_dataset_from_filename(path))
+        frames.append(frame)
     if not frames:
         return pd.DataFrame(columns=KEYS + ["accuracy", "mean_confidence", "ece"])
     return pd.concat(frames, ignore_index=True)

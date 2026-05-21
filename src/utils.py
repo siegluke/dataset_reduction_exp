@@ -69,6 +69,18 @@ def indices_path(method, reduction_ratio, seed, index_dir=DEFAULT_INDEX_DIR, hel
     return Path(index_dir) / f"indices_{run_id(method, reduction_ratio, seed, heldout_class=heldout_class, dataset_name=dataset_name)}.npy"
 
 
+def distilled_data_paths(reduction_ratio, seed, index_dir=DEFAULT_INDEX_DIR, heldout_class=None, dataset_name=None):
+    rid = run_id(
+        "distillation",
+        reduction_ratio,
+        seed,
+        heldout_class=heldout_class,
+        dataset_name=dataset_name,
+    )
+    base = Path(index_dir)
+    return base / f"{rid}_x.pt", base / f"{rid}_y.pt"
+
+
 def save_json(path, data):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)

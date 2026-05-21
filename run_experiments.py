@@ -12,7 +12,15 @@ from experiment_config import BATCH_SIZE, DATASET, EPOCHS, EXPERIMENTS, MODEL, O
 EXPERIMENT_DIR = Path(__file__).resolve().parent
 PROJECT_DIR = EXPERIMENT_DIR.parents[1]
 RESULTS_DIR = EXPERIMENT_DIR / "results"
-SELECTION_METHODS = {"random", "lsh", "coreset"}
+SELECTION_METHODS = {
+    "random",
+    "lsh",
+    "coreset",
+    "coreset_kmean",
+    "distillation",
+    "hybrid_coreset_lsh",
+    "hybrid_2",
+}
 
 
 def parse_args():
@@ -93,7 +101,16 @@ def run(cmd, logger):
 def validate_experiment(experiment):
     method = experiment["method"]
     ratio = float(experiment["reduction_ratio"])
-    if method not in {"full", "random", "lsh", "coreset"}:
+    if method not in {
+        "full",
+        "random",
+        "lsh",
+        "coreset",
+        "coreset_kmean",
+        "distillation",
+        "hybrid_coreset_lsh",
+        "hybrid_2",
+    }:
         raise ValueError(f"Unsupported method: {method}")
     if method == "full" and ratio != 1.0:
         raise ValueError("The full baseline must use reduction_ratio=1.0.")

@@ -9,10 +9,29 @@ RESULTS_DIR = EXPERIMENT_DIR / "results"
 PLOTS_DIR = RESULTS_DIR / "plots"
 
 
+def infer_dataset_from_filename(path):
+    stem = path.stem
+    prefix = "evaluation_"
+    if not stem.startswith(prefix):
+        return "unknown"
+
+    remainder = stem[len(prefix):]
+    known_datasets = ("cifar10", "mnist")
+    for dataset in known_datasets:
+        if remainder == dataset or remainder.startswith(f"{dataset}_"):
+            return dataset
+    return "unknown"
+
+
 def load_evaluations():
     frames = []
     for path in sorted(RESULTS_DIR.glob("evaluation_*.csv")):
-        frames.append(pd.read_csv(path))
+        frame = pd.read_csv(path)
+        if "dataset" not in frame.columns:
+            frame.insert(0, "dataset", infer_dataset_from_filename(path))
+        else:
+            frame["dataset"] = frame["dataset"].fillna(infer_dataset_from_filename(path))
+        frames.append(frame)
     if not frames:
         return pd.DataFrame()
     return pd.concat(frames, ignore_index=True)

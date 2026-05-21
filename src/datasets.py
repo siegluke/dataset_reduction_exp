@@ -3,11 +3,11 @@ from pathlib import Path
 import numpy as np
 import torch
 from PIL import Image
-from torch.utils.data import DataLoader, Subset
+from torch.utils.data import DataLoader, Subset, TensorDataset
 from torchvision import transforms
 from torchvision.datasets import CIFAR10, CIFAR100, MNIST, SVHN
 
-from .utils import DATA_DIR, DEFAULT_INDEX_DIR, indices_path
+from .utils import DATA_DIR, DEFAULT_INDEX_DIR, distilled_data_paths, indices_path
 
 
 CIFAR10_CLASSES = (
@@ -66,7 +66,7 @@ DATASET_CONFIGS = {
 
 
 def normalize_dataset_name(dataset_name):
-    normalized_name = str(dataset_name).lower()
+    normalized_name = str(dataset_name).lower().replace("-", "").replace("_", "")
     if normalized_name not in DATASET_CONFIGS:
         raise ValueError(f"Unsupported dataset: {dataset_name}. Choose one of {sorted(DATASET_CONFIGS)}")
     return normalized_name
@@ -208,6 +208,16 @@ def _single_class_dataset(dataset, class_id):
 
 
 def get_train_dataset(method, reduction_ratio, seed, index_dir=DEFAULT_INDEX_DIR, heldout_class=None, dataset_name="cifar10"):
+    if method == "distillation":
+        x_path, y_path = distilled_data_paths(
+            reduction_ratio,
+            seed,
+            index_dir,
+            heldout_class=heldout_class,
+            dataset_name=dataset_name,
+        )
+        return TensorDataset(torch.load(x_path), torch.load(y_path))
+
     dataset = get_dataset(dataset_name, train=True, transform=train_transform(dataset_name))
     selected = get_selected_indices(
         method,

@@ -29,7 +29,8 @@ dataset_reduction_experiment/
     └── selection/
         ├── random.py
         ├── lsh.py
-        └── coreset.py
+        ├── coreset.py
+        └── coreset_kmean.py
 ```
 
 Generated files are written to:
@@ -142,6 +143,7 @@ Available methods:
 - `random`: class-balanced random subset
 - `lsh`: class-balanced LSH representative subset
 - `coreset`: class-balanced k-center coreset subset
+- `coreset_kmean`: class-balanced samples nearest to projected k-means centers
 
 ## Add a Selection Method
 
@@ -394,3 +396,5 @@ The selection methods intentionally fail if their external backend is missing:
 - `lsh` requires `faiss-cpu`, installed by `requirements.txt`.
 - `coreset` requires the `PatrickZH/DeepCore` repository. The script looks for
   it automatically at `external/DeepCore`; alternatively set `DEEPCORE_HOME`.
+- `coreset_kmean` uses scikit-learn MiniBatchKMeans on random-projected
+  embeddings and does not require DeepCore.
