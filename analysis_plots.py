@@ -8,6 +8,10 @@ EXPERIMENT_DIR = Path(__file__).resolve().parent
 RESULTS_DIR = EXPERIMENT_DIR / "results"
 PLOTS_DIR = RESULTS_DIR / "plots"
 
+# Set to None to plot every method found in results.
+# Example: {"random", "lsh", "coreset", "hybrid_2"}
+PLOT_METHODS = {"full", "random", "lsh", "coreset", "hybrid_2", "grand"}
+
 
 def infer_dataset_from_filename(path):
     stem = path.stem
@@ -73,6 +77,11 @@ def main():
     if evaluation.empty:
         print(f"No evaluation_*.csv files found in {RESULTS_DIR}")
         return
+    if PLOT_METHODS is not None:
+        evaluation = evaluation[evaluation["method"].isin(PLOT_METHODS)].copy()
+        if evaluation.empty:
+            print(f"No rows left after filtering methods with PLOT_METHODS={sorted(PLOT_METHODS)}")
+            return
 
     evaluation.to_csv(RESULTS_DIR / "summary_evaluation.csv", index=False)
     plot_metric(evaluation, "accuracy", "Test accuracy", "accuracy_vs_reduction_ratio.png")

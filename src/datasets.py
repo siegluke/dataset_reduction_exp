@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.request import urlretrieve
 
 import numpy as np
 import torch
@@ -24,6 +25,8 @@ CIFAR10_CLASSES = (
 )
 CIFAR10_MEAN = (0.4914, 0.4822, 0.4465)
 CIFAR10_STD = (0.2023, 0.1994, 0.2010)
+SVHN_MEAN = (0.4377, 0.4438, 0.4728)
+SVHN_STD = (0.1980, 0.2010, 0.1970)
 CIFAR10C_DIR = DATA_DIR / "CIFAR-10-C"
 CIFAR10C_CORRUPTIONS = [
     "gaussian_noise",
@@ -46,6 +49,13 @@ OOD_DATASETS = ["cifar100", "svhn"]
 MNIST_CLASSES = tuple(str(idx) for idx in range(10))
 MNIST_MEAN = (0.1307,)
 MNIST_STD = (0.3081,)
+COLORIZED_MNIST_DIR = DATA_DIR / "colorized_mnist"
+COLORIZED_MNIST_URLS = {
+    "training.h5": "https://github.com/jayaneetha/colorized-MNIST/raw/master/training.h5",
+    "testing.h5": "https://github.com/jayaneetha/colorized-MNIST/raw/master/testing.h5",
+}
+COLORIZED_MNIST_MEAN = (0.5, 0.5, 0.5)
+COLORIZED_MNIST_STD = (0.5, 0.5, 0.5)
 
 DATASET_CONFIGS = {
     "cifar10": {
@@ -61,6 +71,20 @@ DATASET_CONFIGS = {
         "std": MNIST_STD,
         "channels": 1,
         "image_size": 28,
+    },
+    "colorizedmnist": {
+        "classes": MNIST_CLASSES,
+        "mean": COLORIZED_MNIST_MEAN,
+        "std": COLORIZED_MNIST_STD,
+        "channels": 3,
+        "image_size": 28,
+    },
+    "svhn": {
+        "classes": MNIST_CLASSES,
+        "mean": SVHN_MEAN,
+        "std": SVHN_STD,
+        "channels": 3,
+        "image_size": 32,
     },
 }
 
@@ -114,7 +138,22 @@ def get_dataset(dataset_name, train, transform=None, download=True):
         return CIFAR10(DATA_DIR, train=train, download=download, transform=transform)
     if normalized_name == "mnist":
         return MNIST(DATA_DIR, train=train, download=download, transform=transform)
+    if normalized_name == "colorizedmnist":
+        return ColorizedMNIST(COLORIZED_MNIST_DIR, train=train, transform=transform, download=download)
+    if normalized_name == "svhn":
+        return SVHN(DATA_DIR / "svhn", split="train" if train else "test", download=download, transform=transform)
     raise ValueError(f"Unsupported dataset: {dataset_name}")
+
+
+def dataset_targets(dataset):
+    if isinstance(dataset, Subset):
+        base_targets = dataset_targets(dataset.dataset)
+        return np.asarray(base_targets)[np.asarray(dataset.indices)]
+    if hasattr(dataset, "targets"):
+        return np.asarray(dataset.targets)
+    if hasattr(dataset, "labels"):
+        return np.asarray(dataset.labels)
+    raise AttributeError(f"Dataset {type(dataset).__name__} does not expose targets or labels.")
 
 
 class ClassSubset(torch.utils.data.Dataset):
@@ -150,6 +189,82 @@ class CIFAR10CDataset(torch.utils.data.Dataset):
         data_idx = self.indices[idx]
         image = Image.fromarray(self.data[data_idx])
         label = int(self.labels[data_idx % len(self.labels)])
+        if self.transform is not None:
+            image = self.transform(image)
+        return image, label
+
+
+class ColorizedMNIST(torch.utils.data.Dataset):
+    def __init__(self, root=COLORIZED_MNIST_DIR, train=True, transform=None, download=True):
+        self.root = Path(root)
+        self.train = bool(train)
+        self.transform = transform
+        self.filename = "training.h5" if self.train else "testing.h5"
+        self.path = self.root / self.filename
+        if download:
+            self._download()
+        if not self.path.exists():
+            raise FileNotFoundError(
+                f"Missing Colorized MNIST file: {self.path}. "
+                "Download it from https://github.com/jayaneetha/colorized-MNIST "
+                "or rerun with download=True."
+            )
+        self.data, self.targets = self._load_h5(self.path)
+
+    def _download(self):
+        self.root.mkdir(parents=True, exist_ok=True)
+        if self.path.exists():
+            return
+        url = COLORIZED_MNIST_URLS[self.filename]
+        print(f"Downloading Colorized MNIST {self.filename} from {url}")
+        urlretrieve(url, self.path)
+
+    @staticmethod
+    def _load_h5(path):
+        try:
+            import h5py
+        except ImportError as exc:
+            raise ImportError("Colorized MNIST requires h5py. Install it with `pip install h5py`.") from exc
+
+        with h5py.File(path, "r") as handle:
+            arrays = {key: np.asarray(handle[key]) for key in handle.keys()}
+
+        image_keys = ("images", "image", "x", "X", "data", "features")
+        label_keys = ("labels", "label", "y", "Y", "targets", "target")
+        image_key = next((key for key in image_keys if key in arrays), None)
+        label_key = next((key for key in label_keys if key in arrays), None)
+        if image_key is None or label_key is None:
+            candidates = sorted(arrays.items(), key=lambda item: np.asarray(item[1]).ndim, reverse=True)
+            if len(candidates) < 2:
+                raise ValueError(f"Could not infer image/label datasets in {path}. Found keys: {list(arrays)}")
+            image_key = image_key or candidates[0][0]
+            label_key = label_key or candidates[-1][0]
+
+        data = np.asarray(arrays[image_key])
+        targets = np.asarray(arrays[label_key])
+        if targets.ndim > 1:
+            targets = targets.argmax(axis=1)
+        targets = targets.astype(np.int64).reshape(-1)
+
+        if data.ndim != 4:
+            raise ValueError(f"Expected 4D image data in {path}, got shape {data.shape}")
+        if data.shape[1] in (1, 3) and data.shape[-1] not in (1, 3):
+            data = np.transpose(data, (0, 2, 3, 1))
+        if data.shape[-1] == 1:
+            data = np.repeat(data, 3, axis=-1)
+        if data.dtype != np.uint8:
+            data = data.astype(np.float32)
+            if data.max() <= 1.0:
+                data = data * 255.0
+            data = np.clip(data, 0, 255).astype(np.uint8)
+        return data, targets
+
+    def __len__(self):
+        return len(self.targets)
+
+    def __getitem__(self, idx):
+        image = Image.fromarray(self.data[idx])
+        label = int(self.targets[idx])
         if self.transform is not None:
             image = self.transform(image)
         return image, label
@@ -192,7 +307,7 @@ def _class_filtered_dataset(dataset, indices=None, heldout_class=None, remap_lab
         return dataset if indices is None else Subset(dataset, source_indices.tolist())
 
     heldout_class = int(heldout_class)
-    targets = np.asarray(dataset.targets)
+    targets = dataset_targets(dataset)
     kept_indices = source_indices[targets[source_indices] != heldout_class]
     label_map = None
     if remap_labels:
@@ -202,7 +317,7 @@ def _class_filtered_dataset(dataset, indices=None, heldout_class=None, remap_lab
 
 
 def _single_class_dataset(dataset, class_id):
-    targets = np.asarray(dataset.targets)
+    targets = dataset_targets(dataset)
     indices = np.flatnonzero(targets == int(class_id))
     return ClassSubset(dataset, indices.tolist(), label_map=None)
 

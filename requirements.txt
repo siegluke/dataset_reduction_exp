@@ -7,6 +7,7 @@ matplotlib
 pandas
 tqdm
 faiss-cpu
+h5py
 
 # DeepCore is also required for coreset selection, but it is a research
 # repository rather than the unrelated PyPI package named "deepcore".

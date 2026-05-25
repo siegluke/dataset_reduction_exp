@@ -1,0 +1,58 @@
+output_dir: test/dataset_reduction_experiment/multiple_experiment_results
+index_dir: test/dataset_reduction_experiment/indices
+
+datasets:
+  - mnist
+  - colorized_mnist
+  - cifar10
+  - svhn
+
+models:
+  - simplecnn
+  - deepercnn
+  - resnet18
+
+methods:
+  - full
+  - random
+  - lsh
+  - coreset
+  - hybrid_2
+
+full_ratios:
+  - 1.0
+
+reduction_ratios:
+  - 0.75
+  - 0.50
+  - 0.25
+
+seeds:
+  - 0
+
+training:
+  epochs: 10
+  batch_size: 128
+  lr: 0.1
+  num_workers: 2
+  ood_holdout_class:
+
+selection:
+  batch_size: 512
+  grand_epochs: 5
+  grand_repeat: 1
+
+robustness:
+  noise_levels: [0.0, 0.05, 0.10, 0.20, 0.30, 0.50]
+  noise_seeds: [0, 1, 2, 3, 4]
+  boundary_fraction: 0.10
+  boundary_min_samples: 100
+
+
+#per la diagnosticare il dataset
+
+diagnostics:
+  max_samples: 5000
+  silhouette_samples: 2000
+  nearest_neighbor_samples: 2000
+  pca_variance: 0.95

@@ -37,11 +37,11 @@ def coreset_selection(embeddings, labels, total_size, seed):
         from deepcore.methods.methods_utils import euclidean_dist
     except Exception as exc:
         location = f" Found candidate at {deepcore_path}." if deepcore_path else ""
-        raise ImportError(
-            "DeepCore is required for coreset selection. Clone PatrickZH/DeepCore "
-            "under external/DeepCore or set DEEPCORE_HOME to its path."
+        print(
+            "[warning] DeepCore unavailable; using sklearn/numpy k-center fallback for coreset selection."
             f"{location} Original error: {exc}"
-        ) from exc
+        )
+        return _fallback_k_center_selection(embeddings, labels, total_size, seed)
 
     device = "cuda" if torch.cuda.is_available() else "cpu"
     selected = []
@@ -60,5 +60,26 @@ def coreset_selection(embeddings, labels, total_size, seed):
         selected.extend(np.asarray(local, dtype=np.int64).tolist())
 
     rng = np.random.default_rng(seed)
+    rng.shuffle(selected)
+    return np.asarray(selected, dtype=np.int64)
+
+
+def _fallback_k_center_selection(embeddings, labels, total_size, seed):
+    rng = np.random.default_rng(seed)
+    selected = []
+    for cls, count in class_balanced_counts(labels, total_size).items():
+        cls_indices = np.where(labels == cls)[0]
+        if count >= len(cls_indices):
+            selected.extend(cls_indices.tolist())
+            continue
+        x = embeddings[cls_indices].astype(np.float32, copy=False)
+        first = int(rng.integers(0, len(cls_indices)))
+        local_selected = [first]
+        min_dist = ((x - x[first]) ** 2).sum(axis=1)
+        while len(local_selected) < count:
+            nxt = int(np.argmax(min_dist))
+            local_selected.append(nxt)
+            min_dist = np.minimum(min_dist, ((x - x[nxt]) ** 2).sum(axis=1))
+        selected.extend(cls_indices[np.asarray(local_selected, dtype=np.int64)].tolist())
     rng.shuffle(selected)
     return np.asarray(selected, dtype=np.int64)

@@ -5,10 +5,13 @@ DeepCore/
 # Generated experiment outputs
 data_indices/
 results/
+multiple_experiment_results/
+indices/
 checkpoints/
 prov/
 data/
 weights/
+
 
 # Python caches
 __pycache__/

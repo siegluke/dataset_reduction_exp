@@ -171,8 +171,8 @@ def build_model(num_classes=10, model_name="resnet18", in_channels=3):
     normalized_name = model_name.lower()
     if normalized_name == "resnet18":
         return CIFARResNet(BasicBlock, layers=(2, 2, 2, 2), num_classes=num_classes, in_channels=in_channels)
-    if normalized_name == "cnn":
+    if normalized_name in {"cnn", "deepercnn", "deeper_cnn"}:
         return ThreeLayerCNN(num_classes=num_classes, in_channels=in_channels)
-    if normalized_name == "tiny_cnn":
+    if normalized_name in {"tiny_cnn", "simplecnn", "simple_cnn"}:
         return TinyCNN(num_classes=num_classes, in_channels=in_channels)
     raise ValueError(f"Unsupported model: {model_name}")

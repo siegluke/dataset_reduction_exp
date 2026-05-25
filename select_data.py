@@ -11,6 +11,7 @@ from src.selection import (
     coreset_selection,
     dist_selection,
     flatten_dataset,
+    grand_selection,
     hybrid_2_selection,
     hybrid_coreset_lsh_selection,
     lsh_selection,
@@ -38,6 +39,7 @@ def parse_args():
             "coreset",
             "coreset_kmean",
             "distillation",
+            "grand",
             "hybrid_coreset_lsh",
             "hybrid_2",
         ],
@@ -47,6 +49,8 @@ def parse_args():
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--output_dir", type=Path, default=DEFAULT_INDEX_DIR)
     parser.add_argument("--batch_size", type=int, default=512)
+    parser.add_argument("--grand_epochs", type=int, default=5)
+    parser.add_argument("--grand_repeat", type=int, default=1)
     parser.add_argument("--ood_holdout_class", type=int, default=9)
     return parser.parse_args()
 
@@ -99,6 +103,17 @@ def main():
             labels,
             total_size,
             args.seed,
+        )
+    elif args.method == "grand":
+        selected = grand_selection(
+            selection_dataset,
+            labels,
+            total_size,
+            args.seed,
+            dataset_name=dataset_name,
+            batch_size=args.batch_size,
+            epochs=args.grand_epochs,
+            repeat=args.grand_repeat,
         )
     elif args.method == "hybrid_coreset_lsh":
         selected = hybrid_coreset_lsh_selection(

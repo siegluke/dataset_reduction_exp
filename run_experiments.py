@@ -18,6 +18,7 @@ SELECTION_METHODS = {
     "coreset",
     "coreset_kmean",
     "distillation",
+    "grand",
     "hybrid_coreset_lsh",
     "hybrid_2",
 }
@@ -33,6 +34,7 @@ def parse_args():
     parser.add_argument("--skip_selection", action="store_true")
     parser.add_argument("--skip_training", action="store_true")
     parser.add_argument("--skip_plots", action="store_true")
+    parser.add_argument("--skip_noise_comparison", action="store_true")
     parser.add_argument("--log_file", type=Path, default=None)
     return parser.parse_args()
 
@@ -98,9 +100,15 @@ def run(cmd, logger):
     logger.event(f"COMMAND done in {elapsed:.1f}s: {' '.join(cmd)}")
 
 
+def experiment_ratios(experiment):
+    ratios = experiment["reduction_ratio"]
+    if isinstance(ratios, (list, tuple)):
+        return [float(ratio) for ratio in ratios]
+    return [float(ratios)]
+
+
 def validate_experiment(experiment):
     method = experiment["method"]
-    ratio = float(experiment["reduction_ratio"])
     if method not in {
         "full",
         "random",
@@ -108,14 +116,16 @@ def validate_experiment(experiment):
         "coreset",
         "coreset_kmean",
         "distillation",
+        "grand",
         "hybrid_coreset_lsh",
         "hybrid_2",
     }:
         raise ValueError(f"Unsupported method: {method}")
-    if method == "full" and ratio != 1.0:
-        raise ValueError("The full baseline must use reduction_ratio=1.0.")
-    if not 0.0 < ratio <= 1.0:
-        raise ValueError(f"Invalid reduction_ratio for {method}: {ratio}")
+    for ratio in experiment_ratios(experiment):
+        if method == "full" and ratio != 1.0:
+            raise ValueError("The full baseline must use reduction_ratio=1.0.")
+        if not 0.0 < ratio <= 1.0:
+            raise ValueError(f"Invalid reduction_ratio for {method}: {ratio}")
 
 
 def main():
@@ -132,7 +142,8 @@ def main():
             "Flags: "
             f"skip_selection={args.skip_selection}, "
             f"skip_training={args.skip_training}, "
-            f"skip_plots={args.skip_plots}"
+            f"skip_plots={args.skip_plots}, "
+            f"skip_noise_comparison={args.skip_noise_comparison}"
         )
         logger.write("")
         logger.write("Configured experiments:")
@@ -143,54 +154,54 @@ def main():
         for experiment in EXPERIMENTS:
             validate_experiment(experiment)
             method = experiment["method"]
-            ratio = float(experiment["reduction_ratio"])
             seeds = experiment.get("seeds", [0])
 
-            logger.event(f"Experiment method={method}, reduction_ratio={ratio}, seeds={seeds}")
-            for seed in seeds:
-                seed = int(seed)
-                common = [
-                    "--method",
-                    method,
-                    "--dataset",
-                    DATASET,
-                    "--reduction_ratio",
-                    ratio,
-                    "--seed",
-                    seed,
-                    "--ood_holdout_class",
-                    OOD_HOLDOUT_CLASS,
-                ]
-                logger.event(f"Run start: method={method}, ratio={ratio}, seed={seed}")
+            for ratio in experiment_ratios(experiment):
+                logger.event(f"Experiment method={method}, reduction_ratio={ratio}, seeds={seeds}")
+                for seed in seeds:
+                    seed = int(seed)
+                    common = [
+                        "--method",
+                        method,
+                        "--dataset",
+                        DATASET,
+                        "--reduction_ratio",
+                        ratio,
+                        "--seed",
+                        seed,
+                        "--ood_holdout_class",
+                        OOD_HOLDOUT_CLASS,
+                    ]
+                    logger.event(f"Run start: method={method}, ratio={ratio}, seed={seed}")
 
-                if method in SELECTION_METHODS and ratio < 1.0 and not args.skip_selection:
-                    logger.event(f"Selection step: method={method}, ratio={ratio}, seed={seed}")
-                    run([sys.executable, script("select_data.py"), *common], logger)
-                elif method == "full" or ratio >= 1.0:
-                    logger.event("Selection step skipped: full dataset or reduction_ratio >= 1.0")
-                elif args.skip_selection:
-                    logger.event("Selection step skipped by --skip_selection")
+                    if method in SELECTION_METHODS and ratio < 1.0 and not args.skip_selection:
+                        logger.event(f"Selection step: method={method}, ratio={ratio}, seed={seed}")
+                        run([sys.executable, script("select_data.py"), *common], logger)
+                    elif method == "full" or ratio >= 1.0:
+                        logger.event("Selection step skipped: full dataset or reduction_ratio >= 1.0")
+                    elif args.skip_selection:
+                        logger.event("Selection step skipped by --skip_selection")
 
-                if not args.skip_training:
-                    logger.event(f"Training step: method={method}, ratio={ratio}, seed={seed}")
-                    run(
-                        [
-                            sys.executable,
-                            script("train.py"),
-                            *common,
-                            "--epochs",
-                            EPOCHS,
-                            "--batch_size",
-                            BATCH_SIZE,
-                            "--model",
-                            MODEL,
-                        ],
-                        logger,
-                    )
-                else:
-                    logger.event("Training step skipped by --skip_training")
+                    if not args.skip_training:
+                        logger.event(f"Training step: method={method}, ratio={ratio}, seed={seed}")
+                        run(
+                            [
+                                sys.executable,
+                                script("train.py"),
+                                *common,
+                                "--epochs",
+                                EPOCHS,
+                                "--batch_size",
+                                BATCH_SIZE,
+                                "--model",
+                                MODEL,
+                            ],
+                            logger,
+                        )
+                    else:
+                        logger.event("Training step skipped by --skip_training")
 
-                logger.event(f"Run done: method={method}, ratio={ratio}, seed={seed}")
+                    logger.event(f"Run done: method={method}, ratio={ratio}, seed={seed}")
 
         if not args.skip_plots:
             logger.event("Plot and summary step: analysis_plots.py")
@@ -199,6 +210,45 @@ def main():
             run([sys.executable, script("compare_methods.py")], logger)
         else:
             logger.event("Plot and comparison steps skipped by --skip_plots")
+
+        if not args.skip_noise_comparison:
+            noise_runs = {}
+            for experiment in EXPERIMENTS:
+                method = experiment["method"]
+                for ratio in experiment_ratios(experiment):
+                    if ratio >= 1.0:
+                        continue
+                    for seed in experiment.get("seeds", [0]):
+                        noise_runs.setdefault((ratio, int(seed)), []).append(method)
+
+            for (ratio, seed), methods in sorted(noise_runs.items()):
+                logger.event(
+                    "Noise comparison step: "
+                    f"noise_comparison.py dataset={DATASET}, ratio={ratio}, seed={seed}, methods={methods}"
+                )
+                run(
+                    [
+                        sys.executable,
+                        script("noise_comparison.py"),
+                        "--dataset",
+                        DATASET,
+                        "--reduction_ratio",
+                        ratio,
+                        "--seed",
+                        seed,
+                        "--ood_holdout_class",
+                        OOD_HOLDOUT_CLASS,
+                        "--model",
+                        MODEL,
+                        "--batch_size",
+                        BATCH_SIZE,
+                        "--methods",
+                        *methods,
+                    ],
+                    logger,
+                )
+        else:
+            logger.event("Noise comparison step skipped by --skip_noise_comparison")
 
         logger.event("Dataset reduction experiment completed successfully")
     except Exception as exc:

@@ -33,12 +33,38 @@ def _balanced_bucket_take(bucket_sizes, total_count):
 def _faiss_lsh_candidates(x, count, n_bits=10):
     try:
         import faiss
-    except ImportError as exc:
-        raise ImportError("FAISS is required for LSH selection. Install faiss-cpu.") from exc
+    except ImportError:
+        return _sklearn_lsh_candidates(x, count, n_bits=n_bits)
 
     x = np.ascontiguousarray(x.astype(np.float32))
     index = faiss.IndexLSH(x.shape[1], n_bits)
     codes = index.sa_encode(x)
+    _, inverse = np.unique(codes, axis=0, return_inverse=True)
+
+    bucket_ids = np.unique(inverse)
+    bucket_sizes = np.asarray([(inverse == bucket).sum() for bucket in bucket_ids])
+    take_per_bucket = _balanced_bucket_take(bucket_sizes, count)
+
+    selected = []
+    for bucket, take in zip(bucket_ids, take_per_bucket):
+        if take <= 0:
+            continue
+        local = np.where(inverse == bucket)[0]
+        centroid = x[local].mean(axis=0, keepdims=True)
+        distances = cdist(x[local], centroid, metric="sqeuclidean").reshape(-1)
+        selected.extend(local[np.argsort(distances)[:take]].tolist())
+    return np.asarray(selected, dtype=np.int64)
+
+
+def _sklearn_lsh_candidates(x, count, n_bits=10):
+    """Fallback LSH-style bucketing using sklearn random projections."""
+    from sklearn.random_projection import GaussianRandomProjection
+
+    x = np.asarray(x, dtype=np.float32)
+    n_components = min(max(1, int(n_bits)), x.shape[1])
+    projector = GaussianRandomProjection(n_components=n_components, random_state=0)
+    projected = projector.fit_transform(x)
+    codes = projected >= 0.0
     _, inverse = np.unique(codes, axis=0, return_inverse=True)
 
     bucket_ids = np.unique(inverse)

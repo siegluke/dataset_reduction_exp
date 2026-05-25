@@ -1,6 +1,7 @@
 import argparse
 from pathlib import Path
 
+import matplotlib.pyplot as plt
 import pandas as pd
 import torch
 import torch.nn as nn
@@ -47,6 +48,7 @@ def parse_args():
             "coreset",
             "coreset_kmean",
             "distillation",
+            "grand",
             "hybrid_coreset_lsh",
             "hybrid_2",
         ],
@@ -71,6 +73,20 @@ def parse_args():
 def evaluate(model, loader, device):
     logits, labels, _ = collect_logits_and_features(model, loader, device, feature_layers=[])
     return accuracy_from_logits(logits, labels), logits, labels
+
+
+def checkpoint_path(output_dir, dataset_name, method, reduction_ratio, seed, heldout_class, model_name):
+    weights_dir = ensure_dir(Path(output_dir) / "results" / "weights" / dataset_name)
+    return weights_dir / (
+        f"{method}_ratio{float(reduction_ratio):.2f}_"
+        f"seed{int(seed)}_holdout{int(heldout_class)}_{model_name}.pt"
+    )
+
+
+def legacy_noise_checkpoint_path(output_dir, dataset_name, method, reduction_ratio):
+    project_dir = Path(output_dir).resolve().parents[1]
+    weights_dir = ensure_dir(project_dir / "dataset_reduction_exp" / "weights" / dataset_name)
+    return weights_dir / f"{method}_ratio{float(reduction_ratio)}.pt"
 
 
 def evaluate_corruptions(model, batch_size, seed, device, corruption_dir):
@@ -167,6 +183,7 @@ def main():
         yprov4ml.log_model(f"{dataset_name}_{args.model}", model, context="Training")
 
     rows = []
+    losses = []
     for epoch in range(args.epochs):
         model.train()
         total_loss, correct, total = 0.0, 0, 0
@@ -180,6 +197,7 @@ def main():
             total_loss += float(loss.item()) * x.size(0)
             correct += int((logits.argmax(1) == y).sum().item())
             total += x.size(0)
+        losses.append(total_loss)
         scheduler.step()
 
         test_acc, _, _ = evaluate(model, test_loader, device)
@@ -195,6 +213,10 @@ def main():
             yprov4ml.log_metric("train_loss", row["train_loss"], context="Training", step=epoch + 1)
             yprov4ml.log_metric("train_accuracy", row["train_accuracy"], context="Training", step=epoch + 1)
             yprov4ml.log_metric("test_accuracy", row["test_accuracy"], context="Validation", step=epoch + 1)
+
+    plots_dir = ensure_dir(output_dir / "results" / "plots")
+    plt.plot(losses)
+    plt.savefig(plots_dir / "losses.png")
 
     rid = run_id(
         args.method,
@@ -268,9 +290,30 @@ def main():
             "mean_ood_fpr95": mean_ood_fpr95,
         },
     )
-    torch.save(model, f"weights/{args.method}_{args.reduction_ratio}.pt")
+    ckpt_path = checkpoint_path(
+        output_dir,
+        dataset_name,
+        args.method,
+        args.reduction_ratio,
+        args.seed,
+        args.ood_holdout_class,
+        args.model,
+    )
+    torch.save(model, ckpt_path)
+    legacy_ckpt_path = legacy_noise_checkpoint_path(
+        output_dir,
+        dataset_name,
+        args.method,
+        args.reduction_ratio,
+    )
+    torch.save(model, legacy_ckpt_path)
     end_yprov_run(yprov4ml)
-    print(f"Training complete; test accuracy={test_acc:.4f}; updated evaluation_{dataset_name}_{args.method}.csv")
+    print(
+        f"Training complete; test accuracy={test_acc:.4f}; "
+        f"saved checkpoint={ckpt_path}; "
+        f"saved legacy noise checkpoint={legacy_ckpt_path}; "
+        f"updated evaluation_{dataset_name}_{args.method}.csv"
+    )
 
 
 if __name__ == "__main__":
